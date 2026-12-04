@@ -12,6 +12,44 @@
       navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('offline cache not ready', e); });
     });
   }
+
+  /* Saving a file: open the iPad's own Save to Files window so the person picks the folder.
+     (a plain download would land in Safari's Downloads folder with no choice) */
+  var blobs = new Map(), cou = URL.createObjectURL, rou = URL.revokeObjectURL;
+  URL.createObjectURL = function (o) { var u = cou.apply(URL, arguments); if (o instanceof Blob) blobs.set(u, o); return u; };
+  URL.revokeObjectURL = function (u) { setTimeout(function () { blobs.delete(u); }, 120000); return rou.apply(URL, arguments); };
+  function ask(f) {
+    var box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(10,37,64,.55);display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif';
+    box.innerHTML = '<div style="background:#fff;border-radius:14px;padding:22px;max-width:420px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)"><div style="font-weight:700;font-size:17px;color:#0a2540;margin-bottom:6px">Save file</div><div id="ek-n" style="font-size:14px;color:#445;word-break:break-all;margin-bottom:16px"></div><button id="ek-s" style="font-size:17px;font-weight:700;padding:12px 22px;border:0;border-radius:10px;background:#0a2540;color:#fff;width:100%">Save to Files</button><button id="ek-c" style="font-size:15px;padding:10px;border:0;background:none;color:#0a2540;margin-top:8px">Cancel</button></div>';
+    document.body.appendChild(box);
+    box.querySelector('#ek-n').textContent = f.name;
+    box.querySelector('#ek-c').onclick = function () { box.remove(); };
+    box.querySelector('#ek-s').onclick = function () {
+      navigator.share({ files: [f], title: f.name }).then(function () { box.remove(); }, function (e) { if (e && e.name === 'AbortError') box.remove(); });
+    };
+  }
+  function shareFile(url, name) {
+    var b = blobs.get(url);
+    if (!b || !navigator.share || !navigator.canShare) return false;
+    var f = new File([b], name || 'file', { type: b.type || 'application/octet-stream' });
+    if (!navigator.canShare({ files: [f] })) return false;
+    navigator.share({ files: [f], title: f.name }).catch(function (e) {
+      if (e && e.name === 'NotAllowedError') ask(f);
+      else if (e && e.name !== 'AbortError') console.warn('share failed', e);
+    });
+    return true;
+  }
+  var isFile = function (a) { return a && a.hasAttribute && a.hasAttribute('download') && /^blob:/i.test(a.href || ''); };
+  var oc = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (isFile(this) && shareFile(this.href, this.getAttribute('download'))) return;
+    return oc.apply(this, arguments);
+  };
+  document.addEventListener('click', function (ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest('a[download]') : null;
+    if (isFile(a) && shareFile(a.href, a.getAttribute('download'))) ev.preventDefault();
+  }, true);
   /* a form field under 16px makes iPad Safari zoom in on focus */
   var st = document.createElement('style');
   st.textContent = 'input,select,textarea{font-size:max(16px,1em)}html{-webkit-text-size-adjust:100%;-webkit-touch-callout:none}';

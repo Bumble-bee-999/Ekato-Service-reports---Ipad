@@ -1,5 +1,5 @@
 /* EKATO Service Reports - keeps every page on the device so the app works with no signal. */
-const CACHE = 'ekato-reports-da55f62ada';
+const CACHE = 'ekato-reports-e557f773a2';
 const FILES = ["exp.html", "home.html", "icon-180.png", "icon-192.png", "icon-512.png", "index.html", "manifest.webmanifest", "pdf-lib.js", "pto.html", "rfe.html", "rmt.html", "sdy.html", "sst.html", "sys.html", "tc.html", "./"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
